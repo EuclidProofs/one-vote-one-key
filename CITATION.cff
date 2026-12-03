@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+type: report
+title: "One Vote, One Key: Signer-State Safety for Post-Quantum Consensus on Solana"
+authors:
+  - name: "Euclid Research"
+date-released: 2026-12-03
+url: "https://github.com/EuclidProofs/one-vote-one-key"
+keywords:
+  - post-quantum cryptography
+  - hash-based signatures
+  - XMSS
+  - Solana
+  - Alpenglow
+  - Quantumglow
+  - Lean 4
+license: CC-BY-4.0

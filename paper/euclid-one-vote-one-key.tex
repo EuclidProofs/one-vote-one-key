@@ -1,0 +1,357 @@
+\documentclass[11pt,letterpaper]{article}
+
+% ---------- Engine: XeLaTeX ----------
+\usepackage{fontspec}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{unicode-math}
+\setmainfont{Latin Modern Roman}
+\setsansfont{Latin Modern Sans}
+\setmathfont{Latin Modern Math}
+\setmonofont{DejaVu Sans Mono}[Scale=0.80]
+
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{booktabs,tabularx,array}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{fvextra}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+
+\definecolor{euclidnavy}{HTML}{14213D}
+\definecolor{codegray}{HTML}{F6F6F4}
+\definecolor{rulegray}{HTML}{B8B8B8}
+\definecolor{kw}{HTML}{14213D}
+\definecolor{cm}{HTML}{6B6B6B}
+
+\hypersetup{colorlinks=true,linkcolor=euclidnavy,citecolor=euclidnavy,urlcolor=euclidnavy,
+  pdftitle={One Vote, One Key: Signer-State Safety for Post-Quantum Consensus on Solana},
+  pdfauthor={Euclid Research}}
+
+\titleformat{\section}{\large\bfseries}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.8em}{}
+\titleformat{\paragraph}[runin]{\normalsize\bfseries}{}{}{}[.]
+\titlespacing*{\section}{0pt}{1.6ex plus .4ex}{0.8ex}
+\titlespacing*{\subsection}{0pt}{1.2ex plus .3ex}{0.5ex}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize EUCLID RESEARCH}
+\fancyhead[R]{\footnotesize One Vote, One Key}
+\fancyfoot[C]{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\footnotesize\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{assumption}[theorem]{Assumption}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\lstdefinelanguage{Lean}{
+  keywords={def,theorem,lemma,structure,inductive,where,fun,match,with,if,then,else,by,let,in,have,show,from,abbrev,namespace,end,open,variable,instance,deriving,Type,Prop,Sort,intro,simp,cases,induction,exact,rfl,omega,unfold,split},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]",
+}
+\lstset{
+  language=Lean,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{kw}\bfseries,
+  commentstyle=\color{cm}\itshape,
+  backgroundcolor=\color{codegray},
+  frame=tb, framerule=0.4pt, rulecolor=\color{rulegray},
+  columns=fullflexible, keepspaces=true,
+  xleftmargin=0.6em, xrightmargin=0.6em, framexleftmargin=0.6em, framexrightmargin=0.6em,
+  aboveskip=0.9em, belowskip=0.6em,
+  breaklines=true, showstringspaces=false,
+  captionpos=b, extendedchars=true,
+}
+\renewcommand{\lstlistingname}{Listing}
+
+\newcommand{\State}{\mathsf{State}}
+\newcommand{\Tx}{\mathsf{Tx}}
+\newcommand{\R}{\mathcal{R}}
+\newcommand{\W}{\mathcal{W}}
+\newcommand{\E}{\mathbb{E}}
+
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{1.2em}
+
+% ================================================================
+\begin{document}
+
+\thispagestyle{plain}
+\begin{center}
+  {\footnotesize EUCLID RESEARCH \quad·\quad Technical Report \quad·\quad December 2026}\\[0.2em]
+  \rule{\textwidth}{0.6pt}\\[1.1em]
+  {\LARGE\bfseries One Vote, One Key:}\\[0.35em]
+  {\Large Signer-State Safety for Post-Quantum Consensus on Solana}\\[0.5em]
+  {\normalsize Crash, restart and failover discipline for the Ax hash-based signature scheme,\\ with machine-checked results}\\[1.2em]
+  {\large Euclid Research}\\[0.2em]
+  {\small\url{https://github.com/EuclidProofs/one-vote-one-key}}\\[0.9em]
+  \rule{\textwidth}{0.4pt}
+\end{center}
+
+\begin{abstract}
+\noindent
+Quantumglow, the proposed post-quantum adaptation of Solana's Alpenglow consensus, replaces BLS vote signatures with Ax, a stateful hash-based scheme in the XMSS family. Each validator holds a fixed set of one-time keys for every slot of an epoch, one per message type, so that signing two different messages with the same one-time key both constitutes equivocation and leaks enough secret material for third parties to forge signatures. The Alpenglow white paper observes that, under this design, a node that never equivocates never reuses a key. We examine the converse obligation: what a validator must do so that it never equivocates \emph{across crashes, restarts, backup restores and failover}, events the protocol's correctness argument does not model, since its per-slot voting state is defined as local state with no persistence requirement. We give a small formal model of a stateful signer and prove in Lean~4 that two operational rules are sufficient for one-time-key safety on every execution: the signer records each use durably before releasing the signature, and any restarted or promoted signer resumes from the latest durable record. We prove that each rule is necessary by exhibiting concrete violating executions. Extending the model to several concurrently active replicas, we prove that a single linearisable protection record guarantees safety for any number of replicas, whereas with per-machine records a split-brain failover reuses a key in four steps. We then map the results onto Ax's per-slot key layout. Only some equivocations leak keys, zero-bit messages cannot leak at all, and the damage of a leak is confined to one message type in one slot. That confinement is offset by correlation, since operators sharing a failover design can leak keys for a large share of stake at once. We conclude with six operational requirements for validator clients and operators.
+
+\vspace{0.6em}
+\noindent\textbf{Keywords:} post-quantum cryptography; hash-based signatures; XMSS; Winternitz; state management; consensus; Solana; Alpenglow; Quantumglow; Lean 4.
+\end{abstract}
+
+% ================================================================
+\section{Introduction}
+
+Hash-based signatures are the most conservative route to post-quantum security: their security rests only on properties of a hash function, which are believed to survive quantum computation with at most a quadratic loss~\cite{alpenglow12}. Their practical cost has always been state. A stateful hash-based scheme such as XMSS or LMS is a collection of one-time signature (OTS) keys, and the signer must ensure that no OTS key ever signs two different messages. An attacker holding two such signatures can forge others~\cite{rfc10033}. The IETF's recent guidance on state and backup management is accordingly blunt: every signature must update the state correctly, signers sharing a key must never use the same OTS key, and no backup mechanism may lead to reuse~\cite{rfc10033}.
+
+Quantumglow, published by Anza researchers in July 2026 as Section~5 of the Alpenglow white paper v1.2~\cite{alpenglow12,anza2026quantumglow}, proposes to replace Alpenglow's BLS vote signatures with Ax (``Alpenglow XMSS''), a hash-based scheme integrated with the protocol. On 3 December 2026 Anza announced a roadmap under which post-quantum consensus cryptography is planned for mainnet by the end of 2027~\cite{anza2026pq}. Ax resolves the usual key-management problem by construction. Each validator's one-time keys are assigned to specific slots and message types, so that using a key twice for different messages is the same act as equivocating in that slot. The white paper states the consequence directly: if a node ensures that it does not equivocate, it also never reuses an OTS key~\cite[§5.2]{alpenglow12}.
+
+This reduction is elegant, but it moves the burden rather than removing it. Alpenglow's proof that a correct node casts only one notarization or skip vote per slot (Lemma~22 of~\cite{alpenglow12}) relies on a per-slot state record (Definition~18) that is updated when a vote is cast and checked before the next. The protocol's model treats this state as the node's memory; it does not specify that the record survives a crash, a restart from backup, or the promotion of a standby machine. Under BLS, a lapse here produces an equivocation: a detectable, attributable, and potentially slashable fault. Under Ax, the same lapse additionally publishes forgery material, because every vote is broadcast to every validator.
+
+\paragraph{Contributions}
+\begin{enumerate}[leftmargin=1.6em,itemsep=0.15em,topsep=0.2em]
+  \item A formal model of a stateful signer with durable storage, crashes and restarts, and a machine-checked proof that \emph{write-ahead recording} and \emph{fresh restart} together guarantee one-time-key safety on every execution (\S\ref{sec:model}).
+  \item Machine-checked counterexamples showing that each of the two rules is necessary (\S\ref{sec:model}).
+  \item An extension to concurrently active replicas: a proof that a single shared, linearisable protection record guarantees safety for any number of replicas, and a split-brain counterexample for per-machine records (\S\ref{sec:multi}).
+  \item A mapping of these results onto Ax's per-slot key layout, identifying which equivocations leak keys, proving that zero-bit messages cannot, and bounding the blast radius of a leak (\S\ref{sec:ax}).
+  \item Six operational requirements for validator clients and operators (\S\ref{sec:reqs}).
+\end{enumerate}
+All results are mechanised in Lean~4 using the core library only; the complete source is given in Appendix~\ref{app:lean}.
+
+% ================================================================
+\section{Background}\label{sec:background}
+
+\subsection{One-time signatures and why reuse leaks}
+
+A Winternitz-style OTS key consists of a secret seed from which hash chains are derived; the public key is the set of chain ends. To sign, the signer reveals intermediate chain values at positions determined by the message digest; a verifier hashes them forward and compares with the public key~\cite{alpenglow12}. Each signature therefore discloses part of the secret key. A second signature on a different message discloses more, and an attacker who combines the two can produce valid signatures on further messages whose digests lie ``above'' both revealed positions~\cite[§5.2]{alpenglow12}. Stateful schemes such as XMSS~\cite{rfc8391} and LMS assemble many OTS keys under a Merkle root and rely on the signer to track which have been used; NIST's recommendation for these schemes is built around that obligation~\cite{sp800208}. The white paper's comparison of candidate schemes lists the signing-side risk of XMSS as ``moderate'' for precisely this reason: secret-state reuse~\cite[Table~11]{alpenglow12}.
+
+\subsection{The Ax key layout}
+
+Ax departs from textbook XMSS in two respects that matter here~\cite[§5.2]{alpenglow12}.
+
+\paragraph{Keys are bound to slots and message types} For each slot of an epoch, each validator reserves a fixed set of one-time keys: nine full OTS keys and four zero-bit commitments, according to the maximum number of messages of each type a correct node may send in a slot (Table~\ref{tab:axkeys}). With the white paper's suggested epoch length of $L = 18{,}000$ slots, a validator sends all $13L$ public keys, about 5.36\,MB, to every other validator before the epoch begins, and commits their Merkle root on-chain.
+
+\paragraph{Zero-bit messages need only a reveal} Skip, skip-fallback and finalization votes, and skip approvals, carry only the slot and message type, both of which the key already binds. Signing such a message amounts to revealing a single secret value under a hash commitment; these signatures are 24 bytes.
+
+\begin{table}[ht]
+\centering
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}l c l l@{}}
+\toprule
+Message type & Max.\ per slot & Signature & Can reuse leak? \\
+\midrule
+Notarization vote & 1 & full OTS & Yes: two different blocks \\
+Notar-fallback vote & 3 & full OTS & Yes: wrong key-to-block assignment \\
+Notarization approval & 1 & full OTS & Yes: two different blocks \\
+Notar-fallback approval & 4 & full OTS & Yes: wrong key-to-block assignment \\
+Finalization vote & 1 & 0-bit reveal & No (Thm.~\ref{thm:fixed}) \\
+Skip vote & 1 & 0-bit reveal & No (Thm.~\ref{thm:fixed}) \\
+Skip-fallback vote & 1 & 0-bit reveal & No (Thm.~\ref{thm:fixed}) \\
+Skip approval & 1 & 0-bit reveal & No (Thm.~\ref{thm:fixed}) \\
+\bottomrule
+\end{tabular}
+\caption{Ax one-time keys reserved per validator per slot, after Table~14 and Figure~15 of~\cite{alpenglow12}, with our classification of whether reuse can leak key material (\S\ref{sec:ax}).}
+\label{tab:axkeys}
+\end{table}
+
+\subsection{Non-equivocation in Alpenglow}
+
+Votor, Alpenglow's voting component, maintains for each slot a set of state objects (Definition~18 of~\cite{alpenglow12}), including \texttt{Voted}, \texttt{VotedNotar(hash)} and \texttt{ItsOver}. A notarization or skip vote is cast only if \texttt{Voted} is absent, and casting it adds \texttt{Voted}; Lemma~22 concludes that a correct node casts at most one such vote per slot. The argument is correct for a node whose state is never lost. The white paper's treatment of restarts (Section~2.9) concerns how a rejoining node learns the chain's progress from finalisation certificates; it does not state whether a node's own per-slot voting state must be durable. Whether production clients persist this state is an implementation matter outside the scope of the white paper and of this report.
+
+% ================================================================
+\section{Threat Model}\label{sec:threat}
+
+The failures we study require no adversary. They arise from ordinary operations:
+\begin{itemize}[leftmargin=1.4em,itemsep=0.15em,topsep=0.2em]
+  \item \textbf{Crash and restart.} A process or machine fails after broadcasting a signature but before its record of that signature reaches durable storage.
+  \item \textbf{Restore from backup.} A signer is restored from a snapshot, VM image or backup taken before its most recent signatures.
+  \item \textbf{Failover.} A standby replica is promoted while the primary is partitioned but still running (split-brain), or is promoted with a lagging copy of the primary's record.
+\end{itemize}
+The adversary's role is passive and cheap. Because every vote is broadcast to all validators, any two signatures under the same OTS key become public at once, and any observer can attempt a forgery. A forged vote is indistinguishable from a genuine one, so for consensus purposes the affected validator's stake behaves as adversarial in that slot.
+
+% ================================================================
+\section{A Single Signer}\label{sec:model}
+
+\subsection{Model}
+
+A signer state is a triple $(D, V, \Lambda)$: a durable counter $D \in \mathbb{N}$ recording the next free index in persistent storage; a volatile counter $V \in \mathbb{N} \cup \{\bot\}$ held by the running process, with $\bot$ meaning not running; and the log $\Lambda$ of every (index, message) pair ever released. Four transitions may occur in any order:
+\begin{itemize}[leftmargin=1.4em,itemsep=0.1em,topsep=0.2em]
+  \item \textsf{persist}$(d)$: durable storage advances to $d \ge D$;
+  \item \textsf{sign}$(m)$: with $V = n$, release $(n, m)$ and set $V := n + 1$;
+  \item \textsf{crash}: $V := \bot$, with durable storage unaffected;
+  \item \textsf{restart}$(k)$: with $V = \bot$, resume with $V := k$.
+\end{itemize}
+Two operational rules constrain these transitions:
+\begin{description}[leftmargin=1.6em,itemsep=0.1em,topsep=0.2em,font=\normalfont\bfseries]
+  \item[(W) Write-ahead.] \textsf{sign} with index $n$ is permitted only if $n < D$, so the use of $n$ is durably recorded first.
+  \item[(F) Fresh restart.] \textsf{restart}$(k)$ is permitted only if $k \ge D$.
+\end{description}
+The safety property is
+\[
+  \textsf{NoReuse}(\Lambda) \;:\iff\; \forall\, i, a, b.\; (i,a) \in \Lambda \wedge (i,b) \in \Lambda \;\Rightarrow\; a = b .
+\]
+Re-signing the same message under the same index is permitted by this definition; we return to the conditions under which that is harmless in Section~\ref{sec:ax}.
+
+\subsection{Results}
+
+\begin{theorem}[Index safety]\label{thm:single}
+Under (W) and (F), every reachable state satisfies $\textsf{NoReuse}(\Lambda)$.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+By induction over executions, with the invariant: every released index is below $D$; if $V = n$ then every released index is below $n$; and $\textsf{NoReuse}(\Lambda)$. \textsf{persist} only raises $D$. \textsf{sign} releases $n$, which by (W) is below $D$ and by the invariant exceeds every earlier index, so it is fresh; $V$ becomes $n+1$. \textsf{crash} discards $V$. \textsf{restart}$(k)$ sets $V = k \ge D$ by (F), and every released index is below $D$.
+\end{proof}
+
+\begin{theorem}[Write-ahead is necessary]\label{thm:naive}
+Without (W), the execution \textsf{sign}$(1)$, \textsf{crash}, \textsf{restart}$(0)$, \textsf{sign}$(2)$ is admissible under (F) and releases $(0,1)$ and $(0,2)$.
+\end{theorem}
+
+\begin{theorem}[Fresh restart is necessary]\label{thm:stale}
+Without (F), the execution \textsf{persist}$(1)$, \textsf{sign}$(1)$, \textsf{crash}, \textsf{restart}$(0)$, \textsf{sign}$(2)$ is admissible under (W) and releases $(0,1)$ and $(0,2)$.
+\end{theorem}
+
+\begin{proposition}[Non-vacuity]\label{prop:cansign}
+Under (W) and (F) the signer can release signatures.
+\end{proposition}
+
+Theorem~\ref{thm:naive} is the crash-before-fsync failure. Theorem~\ref{thm:stale} is subtler and arguably more dangerous in practice: the signer obeys write-ahead faithfully, yet a restore from a snapshot taken before the last persist resumes with a counter that durable storage has already passed. Each rule closes a distinct failure; neither implies the other.
+
+% ================================================================
+\section{Concurrent Replicas}\label{sec:multi}
+
+High-availability validator deployments run a standby that takes over when the primary fails. The dangerous case is \emph{split-brain}: both replicas are live at once, because the primary is partitioned rather than dead. A single-signer model cannot express this, so we extend it.
+
+\subsection{Model}
+
+Replicas hold no index state of their own. Each signature is guarded by a \emph{protection record}, a set of (index, message) pairs. Before a replica signs message $m$ under index $i$, it executes \textsf{commit}$(i, m)$, which atomically adds $(i,m)$ to the record unless $i$ is already recorded with a different message. It may \textsf{sign}$(i, m)$ only if $(i,m)$ is recorded. Because the index is chosen by the caller, the model covers counter-indexed keys (textbook XMSS) and slot-indexed keys (Ax) alike. We compare two variants: one record shared by all replicas, and one record per replica.
+
+\subsection{Results}
+
+\begin{theorem}[Shared-record safety]\label{thm:shared}
+If all replicas consult a single protection record with atomic check-and-insert, every reachable state satisfies $\textsf{NoReuse}$, for any number of replicas and any interleaving of commits, signatures, crashes, restarts and promotions.
+\end{theorem}
+
+\begin{theorem}[Split-brain with per-replica records]\label{thm:splitbrain}
+If each replica consults only its own record, the execution in which replica~1 commits and signs $(0,1)$ and replica~2 commits and signs $(0,2)$ is admissible, and releases both.
+\end{theorem}
+
+\begin{proposition}[Non-vacuity]
+Under a shared record, two replicas may both sign the same message under the same index.
+\end{proposition}
+
+The shared-record theorem is independent of how many replicas exist and of what they remember, which is the property an operator needs: no failure of a replica, however untimely, can cause reuse. The price is availability. A replica that cannot reach the shared record cannot sign, and so misses votes. The model makes this trade explicit: a missed vote costs a validator rewards in one slot, while a reused key forfeits that validator's signatures in that slot to any observer.
+
+% ================================================================
+\section{Application to Ax}\label{sec:ax}
+
+\subsection{Indices}
+
+An Ax one-time key is identified by a triple $(s, \kappa, j)$: slot $s$, message type $\kappa$, and position $j$ within the type's allotment (Table~\ref{tab:axkeys}). Encoding this triple as a natural number instantiates Sections~\ref{sec:model} and~\ref{sec:multi} directly. In particular, the protection record of Theorem~\ref{thm:shared} must record not only that a validator voted in slot $s$, but \emph{which} key $j$ it used for \emph{which} message. That requirement goes beyond the white paper's \texttt{Voted} flag.
+
+\subsection{Which equivocations leak}
+
+Equivocation in Alpenglow's sense and key reuse in Ax's sense do not coincide exactly.
+\begin{itemize}[leftmargin=1.4em,itemsep=0.15em,topsep=0.2em]
+  \item \textbf{Two notarization votes for different blocks} use the same key and leak.
+  \item \textbf{A notarization vote and a skip vote in the same slot} violate Lemma~22 but use different keys. They are a protocol fault, not a key leak.
+  \item \textbf{Zero-bit messages cannot leak.} Their key admits exactly one message, so re-signing reveals the same value.
+\end{itemize}
+
+\begin{theorem}[Fixed-message keys never leak]\label{thm:fixed}
+If every index admits exactly one possible message, then every log satisfies $\textsf{NoReuse}$, whatever the execution.
+\end{theorem}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=0.15em,topsep=0.2em]
+  \item \textbf{Fallback allotments carry extra state.} A correct node may send up to three notar-fallback votes and four notar-fallback approvals in a slot, each under its own key. The assignment of key positions to blocks is itself state: a node that restarts and assigns position $j$ to a different block than before reuses key $j$. This state is not captured by any flag in Definition~18 and must be included in the protection record.
+\end{itemize}
+
+\subsection{Re-signing the same message}
+
+$\textsf{NoReuse}$ treats two signatures on the same message under the same key as harmless. That is true only if signing is deterministic. Ax's recommended instantiation uses target-sum Winternitz signatures with grinding, about $2^{14}$ grinding steps on average for the recommended parameters~\cite[§5.2]{alpenglow12}. If the grinding randomness differs between two signing attempts on the same message, the two signatures encode different digests and reveal different chain positions. That is reuse in the cryptographic sense, despite identical messages. Implementations should therefore either make signing fully deterministic or, more simply, store the signature bytes and re-send them. The standstill procedure, in which validators re-broadcast their recent votes and approvals~\cite[§5.7]{alpenglow12}, is the obvious place this matters.
+
+\subsection{Blast radius}
+
+Because Ax keys are bound to a slot and a message type, a leak compromises only that validator's message of that type in that slot. Every other slot, and every other message type, uses fresh keys. This confinement is a genuine strength of the design: a single operational error does not compromise a validator's identity. Correlation is the counterweight. Alpenglow's safety argument tolerates less than 20\% adversarial stake~\cite[Assumption~1]{alpenglow12}, and forged votes count toward that budget in the slot concerned. Validators that share a client, an orchestration layer or a hosting provider's failover tooling can fail together. The white paper's own discussion of systemic software failures makes the same observation about correlated faults~\cite[§4.2]{alpenglow12}. A single faulty failover design deployed across operators controlling a substantial share of stake could leak keys for that share in the same slot.
+
+% ================================================================
+\section{Operational Requirements}\label{sec:reqs}
+
+\begin{description}[leftmargin=1.6em,itemsep=0.25em,topsep=0.2em,font=\normalfont\bfseries]
+  \item[R1. Record before release.] A vote's protection record (slot, message type, key position, message) must reach durable storage before the signed vote is broadcast (Theorems~\ref{thm:single} and~\ref{thm:naive}).
+  \item[R2. Never resume from a stale record.] A restarted or restored signer must resume from the latest durable record. Snapshots, VM images and backups must exclude signer state or be reconciled against the authoritative record before signing (Theorem~\ref{thm:stale}).
+  \item[R3. Re-send, never re-sign.] Signed messages should be stored and re-broadcast byte for byte, unless signing is proven deterministic (\S\ref{sec:ax}).
+  \item[R4. One record across replicas.] High-availability deployments must route every signature through a single linearisable protection record, or use fencing that guarantees the promoted replica holds the complete record and the old one can no longer sign (Theorems~\ref{thm:shared} and~\ref{thm:splitbrain}).
+  \item[R5. Record key positions, not just flags.] The record must include the assignment of fallback key positions to blocks, which Alpenglow's per-slot flags do not capture (\S\ref{sec:ax}).
+  \item[R6. Fail closed.] A signer that cannot confirm its record should withhold its vote. The cost is a missed vote in one slot; the alternative risk is a forged one.
+\end{description}
+
+These requirements mirror practice in Ethereum, where validators maintain slashing-protection databases and a standard interchange format (EIP-3076) exists so that protection history moves with a key between clients~\cite{eip3076}. The difference under Ax is the penalty: a lapse costs not only slashing exposure but the integrity of the validator's signatures in the affected slot.
+
+% ================================================================
+\section{Limitations}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=0.2em,topsep=0.2em]
+  \item \textbf{Abstract model.} The model abstracts away networking, cryptography and the protocol's vote logic. That key reuse enables forgery is taken from the literature~\cite{rfc10033,alpenglow12}, not proved here.
+  \item \textbf{Storage semantics.} ``Durable'' and ``atomic check-and-insert'' are assumptions about the storage layer. Real file systems and replicated stores need careful configuration to provide them.
+  \item \textbf{Implementations not examined.} We analyse the white paper, not any client. Agave or Firedancer may already persist voting state in a way that satisfies some or all of R1--R6.
+  \item \textbf{A research design.} Quantumglow is a research proposal; Ax's parameters and key layout may change before deployment, which Anza currently targets for the end of 2027~\cite{anza2026pq}.
+  \item \textbf{Determinism of signing.} Whether Ax's grinding is deterministic is not specified in the white paper; R3 is conditional on it.
+\end{itemize}
+
+% ================================================================
+\section{Conclusion}
+
+Ax turns the hardest problem in stateful hash-based signatures, key management, into a problem consensus engineers already understand: do not equivocate. That reduction is sound, but it raises the stakes of a property that protocol proofs usually take for granted, namely that a validator remembers its own votes. We have shown, with machine-checked proofs, exactly what that memory must satisfy across crashes, restores and failover, and that each requirement is necessary. The rules are simple: record before release, never resume from a stale record, re-send rather than re-sign, and keep one record across replicas. The time to build them into validator clients and operating practice is before post-quantum consensus reaches mainnet, not after.
+
+% ================================================================
+\begin{thebibliography}{99}
+\small
+\setlength{\itemsep}{0.15em}
+
+\bibitem{alpenglow12} Q.~Kniep, J.~Sliwinski, R.~Wattenhofer. \emph{Solana Alpenglow Consensus: Increased Bandwidth, Reduced Latency.} Anza, White Paper v1.2, 29 July 2026.
+
+\bibitem{anza2026quantumglow} Anza. \emph{Quantumglow: Will Solana's Performance Survive Quantum Computing?} 30 July 2026. \url{https://www.anza.xyz/blog/quantumglow-will-solana\%E2\%80\%99s-performance-survive-quantum-computing}
+
+\bibitem{anza2026pq} S.~Kim. \emph{Solana's Post-Quantum Path in the AI Era.} Anza, 3 Dec.\ 2026. \url{https://www.anza.xyz/blog/solanas-post-quantum-path-in-the-ai-era}
+
+\bibitem{eip3076} Ethereum Improvement Proposals. \emph{EIP-3076: Slashing Protection Interchange Format.} 2020. \url{https://eips.ethereum.org/EIPS/eip-3076}
+
+\bibitem{euclid2026ots} Euclid Research. \emph{OtsIndexSafety.lean: mechanised results of Sections 4--6.} 2026. \url{https://github.com/EuclidProofs/one-vote-one-key}. Reproduced in Appendix~\ref{app:lean}.
+
+\bibitem{rfc8391} A.~Huelsing, D.~Butin, S.~Gazdag, J.~Rijneveld, A.~Mohaisen. \emph{XMSS: eXtended Merkle Signature Scheme.} RFC 8391, 2018.
+
+\bibitem{rfc10033} T.~Wiggers, K.~Bashiri, S.~Kölbl, J.~Goodman, S.~Kousidis. \emph{Hash-Based Signatures: State and Backup Management.} RFC 10033, Sept.\ 2026. \url{https://www.rfc-editor.org/rfc/rfc10033}
+
+\bibitem{sp800208} D.~Cooper et al. \emph{Recommendation for Stateful Hash-Based Signature Schemes.} NIST Special Publication 800-208, 2020.
+
+\end{thebibliography}
+
+% ================================================================
+\appendix
+\section{Lean 4 Source}\label{app:lean}
+
+The listing below is the complete, self-contained source of the mechanised results~\cite{euclid2026ots}. It uses only the Lean~4 core library and is checked with \texttt{lean OtsIndexSafety.lean}. Theorem~\ref{thm:single} is \texttt{no\_reuse}; Theorem~\ref{thm:naive} is \texttt{naive\_reuses}; Theorem~\ref{thm:stale} is \texttt{stale\_reuses}; Proposition~\ref{prop:cansign} is \texttt{safe\_can\_sign}; Theorem~\ref{thm:fixed} is \texttt{fixed\_message\_no\_reuse}; Theorem~\ref{thm:shared} is \texttt{Shared.shared\_no\_reuse}; Theorem~\ref{thm:splitbrain} is \texttt{Local.split\_brain\_reuses}.
+
+\begin{center}\small\textbf{Listing 1.} OtsIndexSafety.lean.\end{center}
+\VerbatimInput[fontsize=\footnotesize,frame=lines,framerule=0.4pt,rulecolor=\color{rulegray},breaklines=true,xleftmargin=0.6em]{../lean/OtsIndexSafety.lean}
+
+%AXIOMS%
+
+\vspace{1em}
+\noindent\rule{\textwidth}{0.4pt}\\
+{\footnotesize\noindent\textit{Disclaimer.} This report is a research publication by Euclid Research. It analyses a published research design, not any validator client, and is not a security audit or a guarantee regarding any implementation. Descriptions of Ax and Quantumglow follow the Alpenglow white paper v1.2 and may not reflect later revisions.}
+
+\end{document}

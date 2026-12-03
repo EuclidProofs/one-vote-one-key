@@ -1,0 +1,6 @@
+name = "one-vote-one-key"
+defaultTargets = ["OtsIndexSafety"]
+
+[[lean_lib]]
+name = "OtsIndexSafety"
+srcDir = "lean"

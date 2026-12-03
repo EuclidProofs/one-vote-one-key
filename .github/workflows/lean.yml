@@ -1,0 +1,25 @@
+name: Lean proofs
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    name: Kernel-check proofs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Lean and build
+        uses: leanprover/lean-action@v1
+
+      - name: Reject unfinished proofs
+        run: |
+          if grep -nw 'sorry' lean/*.lean; then
+            echo "::error::Found 'sorry' in proof sources"; exit 1
+          fi
+
+      - name: Print axiom report
+        run: lake env lean lean/OtsIndexSafety.lean
