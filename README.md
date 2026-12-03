@@ -60,8 +60,7 @@ With [elan](https://github.com/leanprover/elan) installed:
 ```bash
 git clone https://github.com/EuclidProofs/one-vote-one-key.git
 cd one-vote-one-key
-lake build                                  # kernel-checks every proof
-lake env lean lean/OtsIndexSafety.lean      # prints the axiom report
+lean lean/OtsIndexSafety.lean      # kernel-checks every proof and prints the axiom report
 ```
 
 ## Repository layout
